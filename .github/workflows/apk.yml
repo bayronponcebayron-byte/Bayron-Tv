@@ -1,0 +1,36 @@
+name: Crear APK
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.35.7
+      - name: Preparar proyecto
+        run: |
+          unzip -oq "$(ls *.zip | head -n 1)"
+          cd tv_directo
+          sed -i 's/file_picker: .*/file_picker: 10.3.10/' pubspec.yaml
+          rm -rf android/app/src/main/kotlin
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q 'android:icon' $M || sed -i 's/android:label="TV Directo"/& android:icon="@mipmap\/ic_launcher" android:banner="@mipmap\/ic_launcher"/' $M
+      - name: Compilar
+        working-directory: tv_directo
+        run: |
+          flutter create --platforms=android --org com.example --project-name tv_directo .
+          flutter pub get
+          flutter build apk --release
+      - uses: actions/upload-artifact@v7
+        with:
+          path: tv_directo/build/app/outputs/flutter-apk/app-release.apk
+          archive: false
+          if-no-files-found: error
